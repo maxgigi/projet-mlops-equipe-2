@@ -66,3 +66,6 @@
 - Mini fix socle physique.
 - Doc + dépôt.
 
+## 02/12/2026
+
+- Petit travail en autonomie, notamment production des quelques éléments de preuve restants pour le jalon 2 (suivant les bonnes communications du tuteur au 30 Novembre) ;
