@@ -134,5 +134,8 @@ display vlan 20
 
 1. Switch et NAT
 2. On attend
-3. Les machines 
+3. Les machines
 
+## Vidéo de showcase
+
+https://youtu.be/-8VgOxWdFTc?si=f6TluIceiLGSOcyu
