@@ -76,6 +76,12 @@
 ### Tâches faites
 - Ajout de nouveaux ADR : ADR 11 et ADR 12.
 
+## 14 Décembre 2026
+
+### Tâches faites
+- Modification du script afin de générer une page Grafana au lancement regroupant des informations pertinentes avec des indicateurs qui tendent à respecter l'ADR 11 qui a comme idée de réviser les indicateurs de Grafana.
+- Ajouts de la création automatique de support visuel (pdf et md) lors du lancement de bench.h)
+
 
 ### Problèmes rencontrés
 
