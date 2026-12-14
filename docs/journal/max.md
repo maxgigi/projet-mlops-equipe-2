@@ -63,9 +63,24 @@
 
 ## 27/11/2026
 
-- Mini fix socle physique.
+- Mini fix socle physique ;
 - Doc + dépôt.
 
 ## 02/12/2026
 
 - Petit travail en autonomie, notamment production des quelques éléments de preuve restants pour le jalon 2 (suivant les bonnes communications du tuteur au 30 Novembre) ;
+
+## 14/12/2026
+
+- C'est la semaine avant les vacances !;
+- Ai posté la vidéo du socle physique sur le git ;
+- Vais guider l'équipe ;
+- Vais produire la vidéo d'Openstack.
+
+## 15/12/2026
+
+## 16/12/2026
+
+## 17/12/2026
+
+## 18/12/2026
