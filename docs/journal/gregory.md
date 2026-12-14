@@ -83,5 +83,15 @@
 - Ajouts de la création automatique de support visuel (pdf et md) lors du lancement de bench.h)
 
 
-### Problèmes rencontrés
 
+
+
+
+
+
+
+
+
+
+
+### Problèmes rencontrés
