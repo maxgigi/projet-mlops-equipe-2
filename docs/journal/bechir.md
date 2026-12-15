@@ -31,3 +31,12 @@ Le répertoire `serving/` a été organisé pour permettre aux autres membres du
 **Bilan de la séance**
 
 Nous avons revu notre documentation à partir des remarques du tuteur et vérifié que les décisions présentes sur Git correspondaient bien à l'architecture proposée. Ce travail nous permet de mieux préparer la présentation du 20 novembre et d'anticiper les difficultés
+
+## Journal de bord – 15/12/2026 (P4 — Serving)
+
+- **Basculement vers le plan B :** Face aux difficultés rencontrées lors de la mise en œuvre de KServe sur l'environnement collectif, abandon du plan A au profit d'une solution de Serving basée sur FastAPI, conformément à l'alternative prévue dans l'ADR-008.
+- **Développement du service d'inférence :** Mise en place d'une API REST permettant de charger les modèles entraînés et de retourner les prédictions au format JSON, tout en conservant la structure des endpoints du protocole V1.
+- **Communication avec RustFS :** Implémentation de la récupération des modèles via Boto3 et prise en charge des formats Joblib et Skops.
+- **Conteneurisation :** Création d'une image Docker intégrant l'application FastAPI et ses dépendances afin de faciliter son déploiement.
+- **Difficultés rencontrées :** L'accès au contrôleur est limité à un seul ordinateur connecté physiquement par câble Ethernet. Cette contrainte complique le travail en parallèle, la coordination entre les membres de l'équipe et la réalisation des manipulations sur l'environnement collectif.
+- **Bilan :** Finalisation de l'implémentation du plan B, permettant de poursuivre la mission de Serving malgré les difficultés rencontrées avec la solution initiale.

@@ -57,37 +57,29 @@ docker compose -f compose.yaml logs -f mlflow
 docker compose -f compose.yaml down
 ```
 
-Pour entraîner le modèle Random Forest de prédiction du prix et l’enregistrer
-dans l’expérience `california-housing-random-forest` :
+## Entraînement
+
+Depuis la racine du dépôt, lancez le script unifié :
 
 ```bash
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000 python ml/src/random_forest.py
+python ml/src/training.py
 ```
 
-Le run journalise les paramètres, les métriques RMSE/MAE/R², l’empreinte des
-données et le modèle `housing-random-forest` sous l’alias `champion`.
+Par défaut, le script combine les initialisations des deux scripts précédents :
+les 12 combinaisons Random Forest (`n_estimators` = `50`, `100`, `150`, `200`;
+`max_depth` = `10`, `20`, `None`), une Linear Regression et trois Ridge avec
+StandardScaler (`alpha` = `0.1`, `1`, `10`) — 16 runs au total. Chaque modèle
+est comparé au champion avant de mettre à jour l'alias `champion`.
+Les scripts `init_random_forest.py` et `init_linear.py` exposent les fonctions
+d'expérience que `training.py` orchestre.
 
-Pour initialiser une recherche sur une grille de 12 configurations Random
-Forest et enregistrer chaque run dans l’expérience
-`california-housing-random-forest` :
+Pour n'entraîner qu'une configuration de modèle et régler ses hyperparamètres :
 
 ```bash
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000 python ml/src/init_random_forest.py
+python ml/src/training.py --model random-forest --n-estimators 200 --max-depth 20
+python ml/src/training.py --model linear
+python ml/src/training.py --model ridge --alpha 0.1
 ```
 
-Le script teste `n_estimators` dans `[50, 100, 150, 200]` et `max_depth` dans
-`[10, 20, None]`. Chaque modèle est enregistré sous
-`housing-random-forest`; le modèle ayant la meilleure RMSE reçoit l’alias
-`champion`.
-
-Pour entraîner une Linear Regression et trois Ridge Regression avec
-StandardScaler (`alpha` = `0.1`, `1` ou `10`) :
-
-```bash
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000 python ml/src/init_linear.py
-```
-
-Les quatre modèles sont enregistrés dans l’expérience
-`california-housing-linear` sous `housing-random-forest`. Le script lit la RMSE
-du modèle courant portant l’alias `champion`; si aucun champion n’existe, ou si
-aucune RMSE n’est disponible, le meilleur nouveau modèle devient champion.
+Les paramètres `--test-size` et `--seed` sont partagés par les modèles.
+Utilisez `python ml/src/training.py --help` pour la liste complète des options.

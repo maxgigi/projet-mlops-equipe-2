@@ -29,3 +29,9 @@
 ## 25 novembre 2026
 ### Tâches :
 - Créer le script pour reproduire les résultats de l'entrainement du modèle Random Forest et Linear Regression avec Ridge Regression
+
+## 15 décembre 2026
+### Tâches :
+- Créer le training.py paramétrable pour unifier les scripts d'entrainement des modèles Random Forest, Linear Regression et Ridge Regression
+- Découvrir d'autres modèles de régression pour le projet et les implémenter dans le script training.py
+- Essayer d'améliorer les performances du modèle Random Forest en utilisant la technique de Feature Engineering pour le projet
