@@ -2,10 +2,12 @@
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+# Le namespace mlops (avec quota et LimitRange) est créé par P2 :
+# infra/kubernetes/manifests/namespaces et quotas. Il n'est pas géré ici,
+# pour que « kubectl delete -k » ne le supprime pas.
 namespace: mlops
 
 resources:
-  - namespace.yaml
   - postgres.yaml
   - rustfs.yaml
   - bucket-job.yaml
@@ -26,4 +28,7 @@ images:
   - name: rustfs/rc
     newTag: "v0.1.37"
   - name: mlops/mlflow-server
+    # Registry du cluster (NodePort 30500), déjà connu du containerd
+    # des workers.
+    newName: 10.10.0.93:30500/mlops/mlflow-server
     newTag: "3.17.2-2"

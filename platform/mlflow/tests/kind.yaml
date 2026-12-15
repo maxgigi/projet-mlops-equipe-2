@@ -1,6 +1,6 @@
 # Cluster de développement local (pas la cible) pour valider la pile MLflow.
 # kind create cluster --name p3 --config platform/mlflow/tests/kind.yaml
-# Le NodePort 30500 de MLflow est publié sur http://localhost:30500.
+# Le NodePort 30501 de MLflow est publié sur http://localhost:30501.
 ---
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
@@ -8,6 +8,6 @@ nodes:
   - role: control-plane
   - role: worker
     extraPortMappings:
-      - containerPort: 30500
-        hostPort: 30500
+      - containerPort: 30501
+        hostPort: 30501
         listenAddress: "127.0.0.1"

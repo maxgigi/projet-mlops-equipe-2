@@ -61,17 +61,27 @@ spec:
               value: "0.0.0.0:9001"
             - name: RUSTFS_CONSOLE_ENABLE
               value: "true"
+          # Démarrage lent en émulation TCG : la liveness n'agit
+          # qu'après ce probe.
+          startupProbe:
+            httpGet: {path: /health, port: s3}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
           readinessProbe:
             httpGet: {path: /health, port: s3}
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: {path: /health, port: s3}
             initialDelaySeconds: 20
             periodSeconds: 10
-          # Mesuré au repos : ~35 Mio (ADR-004).
+            timeoutSeconds: 5
+          # Mesuré au repos : ~35 Mio (ADR-004). Limite CPU 400m : la pile
+          # entière tient dans le quota mlops (limits.cpu = 2).
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: 400m, memory: 512Mi}
           volumeMounts:
             - name: data
               mountPath: /data

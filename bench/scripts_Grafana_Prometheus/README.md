@@ -28,8 +28,27 @@ dans le Secret Kubernetes `grafana-admin` (exigence ENG-2).
 
 ## Problèmes connues :
 -Si l'accès à grafana n'arrive pas ce faire (connexion échoué) vérifier sur la machine lab-k8s l'écoute du port 3000
--
+-Si lors du script install.sh il y a une erreur de type user@192.168.122.84 : sudo demande un mot de passe (les scripts en ont besoin sans)
+(le principe est de permettre de faire les commandes du projet en root sans mot de passe)
 
+    Faire sur/depuis la machine cible (ici 192.168.122.84):
+    
+    - su -
+    
+    - apt update
+    
+    - apt install -y sudo
+    
+    - usermod -aG sudo user
+    
+    - visudo -f /etc/sudoers.d/p5-automation dans ce fichier on colle : user ALL=(ALL:ALL) NOPASSWD: ALL
+    
+    - chmod 440 /etc/sudoers.d/p5-automation
+    
+    - visudo -c
+    
+    - Pour finir on teste que l'on est bien root : ssh user@192.168.122.84 'sudo -n whoami' (l'ip est à adapter)
+    
 ## Au besoin faire (sur la machine hôte):
  ./install.sh --only monitoring
 
