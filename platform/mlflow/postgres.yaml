@@ -54,6 +54,17 @@ spec:
             # Sous-dossier : la racine du volume peut contenir lost+found.
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+          # Premier démarrage (initdb) lent en émulation TCG : la liveness
+          # n'agit qu'après ce probe, sinon initdb serait interrompu.
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             exec:
               command:
@@ -61,6 +72,7 @@ spec:
                 - -c
                 - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             exec:
               command:
@@ -69,10 +81,16 @@ spec:
                 - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
             initialDelaySeconds: 30
             periodSeconds: 10
-          # Mesuré au repos : ~50-100 Mio (ADR-003).
+            # Tolérante (≈ 1 min sans réponse) : en émulation TCG, pg_isready
+            # dépasse 5 s pendant la création du schéma MLflow ; une liveness
+            # trop stricte tue PostgreSQL et annule la migration en cours.
+            timeoutSeconds: 10
+            failureThreshold: 6
+          # Mesuré au repos : ~50-100 Mio (ADR-003). Limite CPU 400m : la pile
+          # entière tient dans le quota mlops (limits.cpu = 2).
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: 400m, memory: 512Mi}
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data

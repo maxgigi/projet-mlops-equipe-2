@@ -1,5 +1,6 @@
 # Serveur MLflow : tracking + Model Registry, artefacts servis via RustFS.
-# Accès hors cluster : NodePort 30500 (http://<IP d'un nœud>:30500).
+# Accès hors cluster : NodePort 30501 (http://<IP d'un nœud>:30501).
+# (30500 est pris par le registry d'images du cluster.)
 ---
 apiVersion: v1
 kind: Service
@@ -15,7 +16,7 @@ spec:
     - name: http
       port: 5000
       targetPort: http
-      nodePort: 30500
+      nodePort: 30501
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -25,6 +26,11 @@ metadata:
     app: mlflow
 spec:
   replicas: 1
+  # Recreate : un RollingUpdate créerait un 2e pod (+1 CPU de limite) et
+  # dépasserait le quota mlops (limits.cpu = 2) : la mise à jour
+  # resterait bloquée.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: mlflow
@@ -88,17 +94,21 @@ spec:
             - "5000"
             - --workers
             - "2"
-          # Premier démarrage : création du schéma dans PostgreSQL.
+          # Premier démarrage : création du schéma dans PostgreSQL. Marge large
+          # (15 min) : les VM tournent en émulation QEMU/TCG, très lente.
           startupProbe:
             httpGet: {path: /health, port: http}
-            periodSeconds: 5
-            failureThreshold: 36
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 90
           readinessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 20
+            timeoutSeconds: 10
             failureThreshold: 3
           # Mesuré au repos : ~560-620 Mio avec 2 workers (ADR-004).
           resources:

@@ -2,13 +2,16 @@
 
 PostgreSQL (backend store, ADR-003), RustFS (artefacts S3, ADR-004) et le serveur
 MLflow, dans le namespace `mlops`. Versions identiques à `versions.yaml`.
+Le namespace `mlops`, son quota et sa LimitRange sont créés par P2
+(`infra/kubernetes/manifests/namespaces` et `quotas`) : ils doivent exister avant le
+déploiement.
 
 | Composant | Objet | Accès |
 |---|---|---|
 | PostgreSQL 16.15 | StatefulSet + PVC 2 Gi | `postgres:5432` (interne) |
 | RustFS 1.0.6 | StatefulSet + PVC 5 Gi | `http://rustfs.mlops.svc.cluster.local:9000` (S3, utilisé aussi par KServe) |
 | Bucket `mlflow` | Job (rc v0.1.37) | — |
-| MLflow 3.17.2 | Deployment (2 workers, jobs désactivés) | NodePort **30500** : `http://<IP d'un nœud>:30500` |
+| MLflow 3.17.2 | Deployment (2 workers, jobs désactivés) | NodePort **30501** : `http://<IP d'un nœud>:30501` |
 
 Ressources demandées au total : ~0,5 vCPU et ~1 Gio (requests), d'après les mesures
 de l'ADR-004. Les volumes utilisent la StorageClass par défaut (local-path, ADR-007).
@@ -18,15 +21,17 @@ de l'ADR-004. Les volumes utilisent la StorageClass par défaut (local-path, ADR
 ```bash
 # 1. Image du serveur MLflow (pilote PostgreSQL + client S3 figés, non-root)
 docker build -t mlops/mlflow-server:3.17.2-2 platform/mlflow/image
-#    cluster kind : kind load docker-image mlops/mlflow-server:3.17.2-2 --name p3
-#    cluster cible : pousser l'image dans le registre du cluster (à définir avec P2)
+#    puis la pousser dans le registry du cluster (10.10.0.93:30500), via un tunnel SSH :
+ssh -f -N -L 30500:10.10.0.93:30500 debian@192.168.200.130
+docker tag mlops/mlflow-server:3.17.2-2 localhost:30500/mlops/mlflow-server:3.17.2-2
+docker push localhost:30500/mlops/mlflow-server:3.17.2-2
 
 # 2. Identifiants (jamais dans Git)
 cp platform/mlflow/secret.env.example platform/mlflow/secret.env   # puis éditer
 
 # 3. Déploiement et vérification
 kubectl apply -k platform/mlflow
-platform/mlflow/tests/check.sh           # sur la cible : check.sh http://<IP nœud>:30500
+platform/mlflow/tests/check.sh           # sur la cible : check.sh http://<IP nœud>:30501
 ```
 
 Les fichiers de test sont dans `tests/` (non déployés par `kubectl apply -k`).
@@ -36,14 +41,15 @@ puis vérifie la persistance (K8S-3) en supprimant le pod PostgreSQL.
 ## Utiliser depuis un poste hors cluster
 
 ```bash
-export MLFLOW_TRACKING_URI=http://<IP d'un nœud>:30500
+export MLFLOW_TRACKING_URI=http://<IP d'un nœud>:30501
 export MLFLOW_ENABLE_PROXY_MULTIPART_DOWNLOAD=false   # obligatoire (ADR-004)
 cd ml && uv run python src/hello_run.py
 ```
 
 Les clients ne parlent qu'au serveur MLflow : aucun identifiant S3 n'est nécessaire
-sur le poste. Sur OpenStack, le groupe de sécurité des nœuds doit autoriser le
-port TCP 30500 depuis les postes concernés.
+sur le poste. Sur OpenStack, le groupe de sécurité n'ouvre que le port 22 : passer
+par un tunnel SSH (`ssh -f -N -L 30501:10.10.0.93:30501 debian@192.168.200.130`,
+puis `MLFLOW_TRACKING_URI=http://localhost:30501`).
 
 ## Points d'attention
 
@@ -54,11 +60,18 @@ port TCP 30500 depuis les postes concernés.
   le sont aussi (ADR-007). Sauvegarde : `pg_dump` et copie du bucket.
 - Le Job `create-bucket` s'efface 10 min après sa fin ; réappliquer la pile le recrée
   (création idempotente).
+- Quota `mlops` (limits.cpu = 2) : la pile en utilise exactement 2 (PostgreSQL et
+  RustFS 400m, Job 200m, MLflow 1). D'où `strategy: Recreate` pour MLflow : un
+  RollingUpdate ajouterait un pod et dépasserait le quota.
+- Les VM du cluster tournent en émulation QEMU/TCG (lente) : sondes de démarrage
+  larges (jusqu'à 15 min pour MLflow), `check.sh` attend en conséquence.
+- Le registry `10.10.0.93:30500` n'est pas décrit dans ce dépôt (installé à la main
+  sur le cluster) : la pile en dépend pour l'image MLflow.
 
 ## Supprimer
 
 ```bash
-kubectl delete -k platform/mlflow    # les PVC des StatefulSets sont conservés
+kubectl delete -k platform/mlflow    # le namespace et les PVC des StatefulSets sont conservés
 kubectl -n mlops delete pvc --all    # pour tout effacer
 ```
 
@@ -66,8 +79,13 @@ kubectl -n mlops delete pvc --all    # pour tout effacer
 
 ```bash
 kind create cluster --name p3 --config platform/mlflow/tests/kind.yaml
+# Même namespace et même quota que sur la cible (manifests de P2)
+kubectl apply -f infra/kubernetes/manifests/namespaces/ -f infra/kubernetes/manifests/quotas/
+# Même nom d'image que sur la cible (voir kustomization.yaml)
+docker tag mlops/mlflow-server:3.17.2-2 10.10.0.93:30500/mlops/mlflow-server:3.17.2-2
+kind load docker-image 10.10.0.93:30500/mlops/mlflow-server:3.17.2-2 --name p3
 ```
 
-Le NodePort 30500 est publié sur `http://localhost:30500`.
+Le NodePort 30501 est publié sur `http://localhost:30501`.
 
 **Validation** : sur kind uniquement à ce jour ; à rejouer sur le cluster OpenStack.
