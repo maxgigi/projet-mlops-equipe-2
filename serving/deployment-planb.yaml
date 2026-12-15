@@ -1,0 +1,103 @@
+# Plan B (ADR-008) — Microservice d'inférence FastAPI + scikit-learn (contrat KServe V1)
+# Namespace cible : models (créé par P2 dans infra/kubernetes/manifests/namespaces)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: housing-sklearn
+  namespace: models
+  labels:
+    serving.kserve.io/inferenceservice: housing-sklearn
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      serving.kserve.io/inferenceservice: housing-sklearn
+  template:
+    metadata:
+      labels:
+        serving.kserve.io/inferenceservice: housing-sklearn
+    spec:
+      serviceAccountName: sa-models
+      containers:
+        - name: predictor
+          image: 10.10.0.93:30500/housing-sklearn:v2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: MODEL_NAME
+              value: housing-sklearn
+            # Pour activer le chargement depuis RustFS (P3), injecter S3_KEY et les
+            # identifiants via le Secret s3-rustfs dans le namespace models (cf. serving/README.md).
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: housing-sklearn
+  namespace: models
+spec:
+  type: ClusterIP
+  selector:
+    serving.kserve.io/inferenceservice: housing-sklearn
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: housing-sklearn-nodeport
+  namespace: models
+spec:
+  type: NodePort
+  selector:
+    serving.kserve.io/inferenceservice: housing-sklearn
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30081
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: housing-sklearn-ingress
+  namespace: models
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /v1/models/housing-sklearn
+            pathType: Prefix
+            backend:
+              service:
+                name: housing-sklearn
+                port:
+                  number: 80

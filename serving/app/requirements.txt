@@ -1,7 +1,7 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-scikit-learn==1.6.1
+scikit-learn==1.5.1
 joblib==1.4.2
 skops==0.16.0
-numpy==2.2.1
+numpy==1.26.4
 boto3==1.35.90

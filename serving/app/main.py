@@ -2,6 +2,7 @@ import os
 import tempfile
 import joblib
 import boto3
+from botocore.config import Config
 import numpy as np
 import skops.io as sio
 from fastapi import FastAPI, HTTPException
@@ -35,6 +36,7 @@ def load_model():
             aws_access_key_id=AWS_ACCESS_KEY_ID,
             aws_secret_access_key=AWS_SECRET_ACCESS_KEY,
             region_name="us-east-1",
+            config=Config(s3={"addressing_style": "path"}),
         )
         suffix = ".skops" if S3_KEY.endswith(".skops") else ".joblib"
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
