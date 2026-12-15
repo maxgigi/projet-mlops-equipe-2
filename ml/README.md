@@ -83,3 +83,35 @@ python ml/src/training.py --model ridge --alpha 0.1
 
 Les paramètres `--test-size` et `--seed` sont partagés par les modèles.
 Utilisez `python ml/src/training.py --help` pour la liste complète des options.
+
+## Entraîner sur le MLflow du cluster
+
+Le serveur MLflow du cluster est exposé sur le NodePort 30501
+(`platform/mlflow/README.md`). Le groupe de sécurité OpenStack n'ouvre que SSH :
+on passe par un tunnel.
+
+1. Se brancher sur le réseau du cluster : câble sur le port 5 ou 6 du switch
+   (VLAN 20, voir `socle_physique/README.md`), IP fixe libre en
+   `192.168.200.X/24`, sans passerelle. Vérifier avec `ping 192.168.200.130`.
+2. Ouvrir le tunnel et vérifier le serveur :
+
+   ```bash
+   ssh -f -N -L 30501:10.10.0.93:30501 debian@192.168.200.130
+   curl http://localhost:30501/health        # doit répondre OK
+   ```
+
+3. Lancer l'entraînement depuis `ml/` (le CSV doit exister, voir plus haut) :
+
+   ```bash
+   uv sync
+   MLFLOW_TRACKING_URI=http://localhost:30501 uv run python src/training.py
+   ```
+
+   Interface : <http://localhost:30501>.
+4. Fermer le tunnel : `pkill -f '30501:10.10.0.93:30501'`.
+
+Les VM du cluster tournent en émulation (pas de KVM). L'entraînement complet,
+surtout les gros Random Forest envoyés puis rechargés depuis RustFS, prend donc
+nettement plus de temps qu'en local. Chaque run terminé reste enregistré : en
+cas de coupure, relancer seulement les configurations manquantes, une par une
+(par exemple `--model random-forest --n-estimators 200 --max-depth 20`).
