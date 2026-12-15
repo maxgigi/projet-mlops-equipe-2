@@ -75,9 +75,11 @@
 - C'est la semaine avant les vacances !;
 - Ai posté la vidéo du socle physique sur le git ;
 - Vais guider l'équipe ;
-- Vais produire la vidéo d'Openstack.
+- étais revenu à 18h pour remonter la config avec l'adaptateur parce que yassir voulait bosser sur l'infra.
 
 ## 15/12/2026
+
+- Projet avance bien, les pôles 3 et 4 arrivent à manipuler l'infra. Pôle 2 absent though j'espère que cela ne bloquera pas les collègues.
 
 ## 16/12/2026
 
