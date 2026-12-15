@@ -80,6 +80,21 @@ def run_ridge_grid(
     run_candidates(candidates, test_size=test_size, seed=seed)
 
 
+def build_linear_and_ridge_candidates(
+    alphas: list[float] | None = None,
+    *,
+    test_size: float = 0.2,
+    seed: int = 42,
+) -> list[Candidate]:
+    """Build Linear Regression and the configured scaled Ridge candidates."""
+    candidates = [_linear_candidate(seed, test_size)]
+    candidates.extend(
+        _ridge_candidate(alpha, seed, test_size)
+        for alpha in (alphas or RIDGE_ALPHAS)
+    )
+    return candidates
+
+
 def run_linear_and_ridge_grid(
     alphas: list[float] | None = None,
     *,
@@ -87,10 +102,10 @@ def run_linear_and_ridge_grid(
     seed: int = 42,
 ) -> None:
     """Train Linear Regression and the configured scaled Ridge models."""
-    candidates = [_linear_candidate(seed, test_size)]
-    candidates.extend(
-        _ridge_candidate(alpha, seed, test_size)
-        for alpha in (alphas or RIDGE_ALPHAS)
+    candidates = build_linear_and_ridge_candidates(
+        alphas,
+        test_size=test_size,
+        seed=seed,
     )
     run_candidates(candidates, test_size=test_size, seed=seed)
 

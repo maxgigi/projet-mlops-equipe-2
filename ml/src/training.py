@@ -13,18 +13,26 @@ import argparse
 
 if __package__:
     from .init_linear import (
-        run_linear_and_ridge_grid,
+        build_linear_and_ridge_candidates,
         run_linear_regression,
         run_ridge,
     )
-    from .init_random_forest import run_random_forest, run_random_forest_grid
+    from .init_random_forest import (
+        build_random_forest_grid_candidates,
+        run_random_forest,
+    )
+    from .training_common import run_candidates
 else:
     from init_linear import (
-        run_linear_and_ridge_grid,
+        build_linear_and_ridge_candidates,
         run_linear_regression,
         run_ridge,
     )
-    from init_random_forest import run_random_forest, run_random_forest_grid
+    from init_random_forest import (
+        build_random_forest_grid_candidates,
+        run_random_forest,
+    )
+    from training_common import run_candidates
 
 DEFAULT_SEED = 42
 
@@ -111,8 +119,9 @@ def main() -> None:
     common = {"test_size": args.test_size, "seed": args.seed}
 
     if args.model == "all":
-        run_random_forest_grid(**common)
-        run_linear_and_ridge_grid(**common)
+        candidates = build_random_forest_grid_candidates(**common)
+        candidates.extend(build_linear_and_ridge_candidates(**common))
+        run_candidates(candidates, **common)
     elif args.model == "random-forest":
         run_random_forest(
             n_estimators=getattr(args, "n_estimators", 100),

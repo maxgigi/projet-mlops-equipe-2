@@ -51,14 +51,14 @@ def run_random_forest(
     )
 
 
-def run_random_forest_grid(
+def build_random_forest_grid_candidates(
     n_estimators_values: list[int] | None = None,
     max_depth_values: list[int | None] | None = None,
     *,
     test_size: float = 0.2,
     seed: int = 42,
-) -> None:
-    """Train and log every configured Random Forest parameter combination."""
+) -> list[Candidate]:
+    """Build candidates for every configured Random Forest parameter combination."""
     estimator_values = n_estimators_values or N_ESTIMATORS_VALUES
     depth_values = max_depth_values or MAX_DEPTH_VALUES
     candidates = [
@@ -70,6 +70,23 @@ def run_random_forest_grid(
     ]
     for _, _, params in candidates:
         params["test_size"] = test_size
+    return candidates
+
+
+def run_random_forest_grid(
+    n_estimators_values: list[int] | None = None,
+    max_depth_values: list[int | None] | None = None,
+    *,
+    test_size: float = 0.2,
+    seed: int = 42,
+) -> None:
+    """Train and log every configured Random Forest parameter combination."""
+    candidates = build_random_forest_grid_candidates(
+        n_estimators_values,
+        max_depth_values,
+        test_size=test_size,
+        seed=seed,
+    )
     run_candidates(candidates, test_size=test_size, seed=seed)
 
 

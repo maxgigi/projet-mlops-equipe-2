@@ -70,8 +70,22 @@ les 12 combinaisons Random Forest (`n_estimators` = `50`, `100`, `150`, `200`;
 `max_depth` = `10`, `20`, `None`), une Linear Regression et trois Ridge avec
 StandardScaler (`alpha` = `0.1`, `1`, `10`) — 16 runs au total. Chaque modèle
 est comparé au champion avant de mettre à jour l'alias `champion`.
+
 Les scripts `init_random_forest.py` et `init_linear.py` exposent les fonctions
 d'expérience que `training.py` orchestre.
+
+Les modèles sont sérialisés au format `skops`. À la fin d'un lot d'entraînement,
+le script compare le champion au fichier `.champion-version` à la racine du
+dépôt. Si la version diffère, il copie le modèle vers
+`s3://<MLFLOW_BUCKET>/serving/housing-model/v<champion-version>/model.skops`
+(bucket `mlflow` par défaut), puis met à jour `.champion-version` avec la
+version étiquetée du champion MLflow (par exemple `v3`). P4 peut lire ce fichier
+depuis le dépôt pour construire la clé S3. Le script modifie le fichier
+localement; committez cette modification pour la rendre disponible à P4 via Git.
+
+Par défaut, le script accède à RustFS via `http://localhost:9000` et lit les
+identifiants dans `ml/.env`. Définissez `RUSTFS_ENDPOINT_URL` si RustFS est
+accessible à une autre adresse.
 
 Pour n'entraîner qu'une configuration de modèle et régler ses hyperparamètres :
 

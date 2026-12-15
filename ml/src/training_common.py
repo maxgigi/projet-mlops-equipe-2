@@ -6,10 +6,13 @@ import os
 import sys
 from pathlib import Path
 
+import boto3
 import dotenv
 import mlflow
 import numpy as np
 import pandas as pd
+from botocore.client import BaseClient
+from botocore.config import Config
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 from mlflow.models import infer_signature
@@ -26,6 +29,9 @@ MANIFEST_PATH = DATA_DIR / "california_housing.manifest.json"
 EXPERIMENT = "california-housing"
 REGISTERED_MODEL = "california-housing"
 ALIAS = "champion"
+SERVING_S3_PREFIX = "serving/housing-model"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CHAMPION_VERSION_PATH = REPO_ROOT / ".champion-version"
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 MLFLOW_TRACKING_URI = (
@@ -36,6 +42,16 @@ MLFLOW_TRACKING_URI = (
 
 Model = Pipeline | LinearRegression | Ridge | RandomForestRegressor
 Candidate = tuple[str, Model, dict[str, str | int | float]]
+MLFLOW_BUCKET = (
+    os.getenv("MLFLOW_BUCKET")
+    or dotenv.get_key(str(ENV_PATH), "MLFLOW_BUCKET")
+    or "mlflow"
+)
+RUSTFS_ENDPOINT_URL = (
+    os.getenv("RUSTFS_ENDPOINT_URL")
+    or os.getenv("MLFLOW_S3_ENDPOINT_URL")
+    or "http://localhost:9000"
+)
 
 mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 
@@ -72,6 +88,98 @@ def get_champion(client: MlflowClient) -> tuple[str | None, float | None]:
     run = client.get_run(champion.run_id)
     rmse = run.data.metrics.get("rmse")
     return str(champion.version), float(rmse) if rmse is not None else None
+
+
+def get_serving_s3_key(client: MlflowClient, version: str) -> str:
+    """Return the model.skops key in the MLflow artifact bucket."""
+    model_version = client.get_model_version(REGISTERED_MODEL, version)
+    if not model_version.source.startswith("models:/"):
+        raise RuntimeError(
+            f"Unexpected MLflow model source for version {version}: "
+            f"{model_version.source}"
+        )
+
+    model_id = model_version.source.removeprefix("models:/")
+    logged_model = client.get_logged_model(model_id)
+    artifact_location = logged_model.artifact_location.rstrip("/")
+
+    if artifact_location.startswith("mlflow-artifacts:/"):
+        object_key = (
+            "mlflow-artifacts/"
+            + artifact_location.removeprefix("mlflow-artifacts:/").lstrip("/")
+        )
+    elif artifact_location.startswith(f"s3://{MLFLOW_BUCKET}/"):
+        object_key = (
+            artifact_location.removeprefix(f"s3://{MLFLOW_BUCKET}/").lstrip("/")
+        )
+    else:
+        raise RuntimeError(
+            f"Unexpected MLflow artifact location for version {version}: "
+            f"{artifact_location}"
+        )
+
+    return f"{object_key}/model.skops"
+
+
+def create_rustfs_client() -> BaseClient:
+    """Create an S3 client using RustFS credentials from env or ml/.env."""
+    access_key = (
+        os.getenv("RUSTFS_ACCESS_KEY")
+        or dotenv.get_key(str(ENV_PATH), "RUSTFS_ACCESS_KEY")
+        or os.getenv("AWS_ACCESS_KEY_ID")
+    )
+    secret_key = (
+        os.getenv("RUSTFS_SECRET_KEY")
+        or dotenv.get_key(str(ENV_PATH), "RUSTFS_SECRET_KEY")
+        or os.getenv("AWS_SECRET_ACCESS_KEY")
+    )
+    return boto3.client(
+        "s3",
+        endpoint_url=RUSTFS_ENDPOINT_URL,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1"),
+        config=Config(s3={"addressing_style": "path"}),
+    )
+
+
+def get_recorded_champion_version() -> str | None:
+    """Read the champion version marker from the repository root."""
+    if not CHAMPION_VERSION_PATH.exists():
+        return None
+    version = CHAMPION_VERSION_PATH.read_text(encoding="utf-8").strip()
+    return version or None
+
+
+def get_serving_model_key(champion_version: str) -> str:
+    """Build the version-specific serving model key in RustFS."""
+    return f"{SERVING_S3_PREFIX}/v{champion_version}/model.skops"
+
+
+def publish_champion_if_changed(
+    client: MlflowClient,
+    champion_version: str,
+) -> None:
+    """Copy a changed champion to its versioned key and update the repo marker."""
+    recorded_version = get_recorded_champion_version()
+    version_tag = f"v{champion_version}"
+    if recorded_version == version_tag:
+        print(f"Serving artifact already contains champion v{champion_version}")
+        return
+
+    s3_client = create_rustfs_client()
+    source_key = get_serving_s3_key(client, champion_version)
+    serving_key = get_serving_model_key(champion_version)
+    s3_client.copy_object(
+        Bucket=MLFLOW_BUCKET,
+        Key=serving_key,
+        CopySource={"Bucket": MLFLOW_BUCKET, "Key": source_key},
+    )
+    CHAMPION_VERSION_PATH.write_text(f"{version_tag}\n", encoding="utf-8")
+    print(
+        f"Published champion v{champion_version} to "
+        f"s3://{MLFLOW_BUCKET}/{serving_key}"
+    )
 
 
 def promote_if_better(
@@ -150,6 +258,7 @@ def run_candidates(
                 signature=infer_signature(X_train, model.predict(X_train)),
                 input_example=X_train.head(3),
                 registered_model_name=REGISTERED_MODEL,
+                serialization_format="skops",
                 **(
                     {"skops_trusted_types": ["sklearn.tree._tree.Tree"]}
                     if isinstance(model, RandomForestRegressor)
@@ -177,8 +286,18 @@ def run_candidates(
             f"rmse={rmse:.4f}, reload_gap={max_gap:.2e}, {promotion_status}"
         )
 
-    print(f"Champion: v{champion_version} @{ALIAS}")
+    final_champion_version, final_champion_rmse = get_champion(client)
+    if final_champion_version is None:
+        print(f"No model is assigned to @{ALIAS}; nothing to publish.")
+        return
+
+    print(f"Champion: v{final_champion_version} @{ALIAS}")
     print(
         "Champion RMSE: "
-        + ("unavailable" if champion_rmse is None else f"{champion_rmse:.4f}")
+        + (
+            "unavailable"
+            if final_champion_rmse is None
+            else f"{final_champion_rmse:.4f}"
+        )
     )
+    publish_champion_if_changed(client, final_champion_version)
