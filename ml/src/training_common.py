@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from botocore.client import BaseClient
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 from mlflow.models import infer_signature
@@ -156,6 +157,18 @@ def get_serving_model_key(champion_version: str) -> str:
     return f"{SERVING_S3_PREFIX}/v{champion_version}/model.skops"
 
 
+def serving_model_exists(s3_client: BaseClient, key: str) -> bool:
+    """Return whether a serving artifact exists, propagating other S3 errors."""
+    try:
+        s3_client.head_object(Bucket=MLFLOW_BUCKET, Key=key)
+    except ClientError as exc:
+        error_code = exc.response.get("Error", {}).get("Code")
+        if error_code in {"NoSuchKey", "404", "NotFound"}:
+            return False
+        raise
+    return True
+
+
 def publish_champion_if_changed(
     client: MlflowClient,
     champion_version: str,
@@ -163,13 +176,14 @@ def publish_champion_if_changed(
     """Copy a changed champion to its versioned key and update the repo marker."""
     recorded_version = get_recorded_champion_version()
     version_tag = f"v{champion_version}"
-    if recorded_version == version_tag:
-        print(f"Serving artifact already contains champion v{champion_version}")
-        return
-
-    s3_client = create_rustfs_client()
-    source_key = get_serving_s3_key(client, champion_version)
     serving_key = get_serving_model_key(champion_version)
+    s3_client = create_rustfs_client()
+    if recorded_version == version_tag:
+        if serving_model_exists(s3_client, serving_key):
+            print(f"Serving artifact already contains champion v{champion_version}")
+            return
+
+    source_key = get_serving_s3_key(client, champion_version)
     s3_client.copy_object(
         Bucket=MLFLOW_BUCKET,
         Key=serving_key,

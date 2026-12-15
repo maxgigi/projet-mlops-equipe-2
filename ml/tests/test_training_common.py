@@ -6,7 +6,7 @@ from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src import training, training_common
+from src import publish_champion, training, training_common
 
 REPOSITORY_CHAMPION_VERSION_PATH = training_common.CHAMPION_VERSION_PATH
 
@@ -45,12 +45,34 @@ class PublishChampionTests(unittest.TestCase):
     def test_skips_copy_when_published_version_is_current(self) -> None:
         self.marker_path.write_text("v12\n", encoding="utf-8")
 
-        with patch.object(training_common, "get_serving_s3_key") as get_source_key:
-            training_common.publish_champion_if_changed(Mock(), "12")
+        with patch.object(training_common, "serving_model_exists", return_value=True):
+            with patch.object(
+                training_common,
+                "get_serving_s3_key",
+            ) as get_source_key:
+                training_common.publish_champion_if_changed(Mock(), "12")
 
         get_source_key.assert_not_called()
         self.s3.copy_object.assert_not_called()
-        self.s3.get_object.assert_not_called()
+
+    def test_republishes_if_marker_matches_but_s3_object_is_missing(self) -> None:
+        self.marker_path.write_text("v12\n", encoding="utf-8")
+        with patch.object(training_common, "serving_model_exists", return_value=False):
+            with patch.object(
+                training_common,
+                "get_serving_s3_key",
+                return_value="mlflow-artifacts/1/models/m-example/artifacts/model.skops",
+            ):
+                training_common.publish_champion_if_changed(Mock(), "12")
+
+        self.s3.copy_object.assert_called_once_with(
+            Bucket=training_common.MLFLOW_BUCKET,
+            Key="serving/housing-model/v12/model.skops",
+            CopySource={
+                "Bucket": training_common.MLFLOW_BUCKET,
+                "Key": "mlflow-artifacts/1/models/m-example/artifacts/model.skops",
+            },
+        )
 
     def test_copies_model_before_updating_version_marker(self) -> None:
         self.marker_path.write_text("v11\n", encoding="utf-8")
@@ -129,6 +151,38 @@ class TrainingBatchTests(unittest.TestCase):
             test_size=0.2,
             seed=training.DEFAULT_SEED,
         )
+
+
+class PublishChampionScriptTests(unittest.TestCase):
+    def test_publishes_current_alias_version(self) -> None:
+        client = Mock()
+        with (
+            patch.object(publish_champion, "MlflowClient", return_value=client),
+            patch.object(
+                publish_champion,
+                "get_champion",
+                return_value=("12", 0.5),
+            ),
+            patch.object(publish_champion, "publish_champion_if_changed") as publish,
+        ):
+            publish_champion.main()
+
+        publish.assert_called_once_with(client, "12")
+
+    def test_reports_missing_champion_as_error(self) -> None:
+        with (
+            patch.object(publish_champion, "MlflowClient"),
+            patch.object(
+                publish_champion,
+                "get_champion",
+                return_value=(None, None),
+            ),
+            patch.object(publish_champion, "publish_champion_if_changed") as publish,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "No model is assigned"):
+                publish_champion.main()
+
+        publish.assert_not_called()
 
 
 if __name__ == "__main__":

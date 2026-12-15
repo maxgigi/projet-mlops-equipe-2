@@ -87,6 +87,16 @@ Par défaut, le script accède à RustFS via `http://localhost:9000` et lit les
 identifiants dans `ml/.env`. Définissez `RUSTFS_ENDPOINT_URL` si RustFS est
 accessible à une autre adresse.
 
+Pour vérifier et republier le champion courant sans relancer d'entraînement :
+
+```bash
+cd ml
+uv run python src/publish_champion.py
+```
+
+Le script vérifie l'alias MLflow et l'objet RustFS versionné; si l'artefact
+manque ou n'est pas à jour, il le copie et met à jour `.champion-version`.
+
 Pour n'entraîner qu'une configuration de modèle et régler ses hyperparamètres :
 
 ```bash

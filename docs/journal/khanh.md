@@ -35,3 +35,4 @@
 - Créer le training.py paramétrable pour unifier les scripts d'entrainement des modèles Random Forest, Linear Regression et Ridge Regression
 - Découvrir d'autres modèles de régression pour le projet et les implémenter dans le script training.py
 - Essayer d'améliorer les performances du modèle Random Forest en utilisant la technique de Feature Engineering pour le projet
+- Modifier le script training.py pour enregistrer le modèle champion dans RustFS avec la version du modèle champion dans un fichier .champion-version à la racine du dépôt. 
