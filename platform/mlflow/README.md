@@ -51,6 +51,39 @@ sur le poste. Sur OpenStack, le groupe de sécurité n'ouvre que le port 22 : pa
 par un tunnel SSH (`ssh -f -N -L 30501:10.10.0.93:30501 debian@192.168.200.130`,
 puis `MLFLOW_TRACKING_URI=http://localhost:30501`).
 
+## Accéder directement à RustFS depuis un poste
+
+Inutile pour entraîner : les clients passent par MLflow. Utile pour vérifier les
+artefacts, ou pour tester un chargement de modèle comme le fait le serving (P4).
+
+RustFS n'est pas exposé hors du cluster (Service ClusterIP) : un second tunnel SSH
+vise l'IP de son Service.
+
+```bash
+# Sur le CP : IP du Service RustFS
+kubectl -n mlops get svc rustfs -o jsonpath='{.spec.clusterIP}{"\n"}'
+
+# Sur le poste, depuis la racine du dépôt (<IP_RUSTFS> = valeur ci-dessus)
+ssh -f -N -o ExitOnForwardFailure=yes \
+  -L 30501:10.10.0.93:30501 -L 9000:<IP_RUSTFS>:9000 debian@192.168.200.130
+
+export MLFLOW_TRACKING_URI=http://localhost:30501
+export MLFLOW_ENABLE_PROXY_MULTIPART_DOWNLOAD=false
+export MLFLOW_S3_ENDPOINT_URL=http://localhost:9000
+export AWS_ACCESS_KEY_ID=$(grep '^RUSTFS_ACCESS_KEY=' platform/mlflow/secret.env | cut -d= -f2)
+export AWS_SECRET_ACCESS_KEY=$(grep '^RUSTFS_SECRET_KEY=' platform/mlflow/secret.env | cut -d= -f2)
+export AWS_DEFAULT_REGION=us-east-1
+
+# Test : lister les premiers artefacts du bucket mlflow
+cd ml && uv run python -c "import boto3, os
+s3 = boto3.client('s3', endpoint_url=os.environ['MLFLOW_S3_ENDPOINT_URL'])
+for o in s3.list_objects_v2(Bucket='mlflow', Prefix='mlflow-artifacts/', MaxKeys=10).get('Contents', []):
+    print(o['Key'], o['Size'])"
+```
+
+Les clés viennent de `secret.env` (hors Git) : ne pas les recopier ailleurs. Les
+variables ne valent que pour le terminal courant.
+
 ## Points d'attention
 
 - `MLFLOW_SERVER_ALLOWED_HOSTS` : par défaut MLflow refuse les en-têtes Host autres
