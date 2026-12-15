@@ -46,3 +46,26 @@
 ### Tâches:
 
 - Continu de travailler sur les manifests Kubernetes
+
+---
+
+## 15 décembre 2026
+
+### Tâches :
+- Déploiement de la pile MLflow sur le cluster (namespace `mlops`) : PostgreSQL, RustFS, création du bucket et serveur MLflow
+- Image MLflow poussée dans le registry du cluster (`10.10.0.93:30500`). MLflow est exposé sur le NodePort 30501, car le 30500 est déjà pris par ce registry
+- Adaptation des manifests au cluster :
+  - limites CPU de PostgreSQL et RustFS à 400m, pour que la pile tienne dans le quota de `mlops` (2 CPU) ;
+  - stratégie `Recreate` pour MLflow, sinon une mise à jour dépasserait le quota ;
+  - sondes plus tolérantes, à cause de la lenteur des VM (voir plus bas).
+- Vérifications depuis mon poste, via un tunnel SSH :
+  - smoke test complet : run, Model Registry, alias `champion`, rechargement du modèle depuis RustFS ;
+  - persistance (K8S-3) : le pod PostgreSQL est supprimé puis recréé sur le même volume, et le modèle et l'alias sont toujours là.
+
+### Difficultés :
+- **Cluster inutilisable ~1 h après le redémarrage des VM** : l'apiserver redémarrait en boucle et `kubectl` ne répondait plus. Le cluster est revenu tout seul vers 08:10 UTC, sans intervention.
+  - Cause : les VM tournent en émulation QEMU/TCG, pas avec KVM. La config Kolla contient `nova_compute_virt_type: "qemu"`.
+  - Preuves : `systemd-detect-virt` renvoie `qemu`, et un calcul Python simple prend 17,6 s sur un worker contre 0,3 s sur un portable.
+- **PostgreSQL tué par sa sonde liveness** pendant que MLflow créait son schéma : `pg_isready` mettait plus de 5 s à répondre, la création du schéma était annulée et repartait de zéro. Résolu avec une sonde plus tolérante (10 s de délai, 6 échecs avant redémarrage).
+- Premier déploiement : ~35 min, contre 1 à 2 min sur kind.
+- J'avais branché mon câble sur le port 7 du switch (VLAN 10) au lieu des ports 5 ou 6 (VLAN 20), d'où un « No route to host » vers le CP.
