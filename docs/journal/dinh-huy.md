@@ -69,3 +69,18 @@
 - **PostgreSQL tué par sa sonde liveness** pendant que MLflow créait son schéma : `pg_isready` mettait plus de 5 s à répondre, la création du schéma était annulée et repartait de zéro. Résolu avec une sonde plus tolérante (10 s de délai, 6 échecs avant redémarrage).
 - Premier déploiement : ~35 min, contre 1 à 2 min sur kind.
 - J'avais branché mon câble sur le port 7 du switch (VLAN 10) au lieu des ports 5 ou 6 (VLAN 20), d'où un « No route to host » vers le CP.
+
+---
+
+## 16 décembre 2026
+
+### Tâches :
+- Entraînement complet sur le MLflow du cluster, commencé le 15/12 au soir à la demande de Khanh : 16 configurations (12 Random Forest, 1 Linear Regression, 3 Ridge), toutes enregistrées dans le Model Registry (v1 à v16)
+- Champion final : v16, `rf-n200-depthNone` (RMSE 0,504). Copié pour le serving dans `serving/housing-model/v16/model.skops` ; `.champion-version` committé pour P4
+- J4 : cases ML cochées avec les preuves, sauf la note d'analyse (Khanh)
+- README `ml/` et `platform/mlflow/` : tunnel RustFS et variables nécessaires pour entraîner sur le cluster
+
+### Difficultés :
+- **Envoi des gros Random Forest (~290 Mo) coupé à 120 s**, le délai HTTP par défaut du client MLflow. Le run échouait après ~30 min de tentatives. Résolu en relançant la configuration avec `MLFLOW_HTTP_REQUEST_TIMEOUT=900`.
+- **Copie du champion vers `serving/` coupée à 60 s** (délai par défaut de boto3) : 5 tentatives échouées, alors que la copie prend 87 s pour 230 Mo. Copie refaite une fois avec un délai plus long.
+- Même cause pour les deux : avec l'émulation TCG, tout est plus lent que les délais par défaut.
