@@ -66,3 +66,23 @@ Vu qu'on travaille sur une machine locale avec peu de ressources :
   - Quotas à revoir : 3,5 CPU de `requests` pour 4 CPU de workers, trop juste avec les composants système.
   - Alignement du document d'architecture et des ADR sur les valeurs réelles.
   - Test MTU entre pods sur deux workers, test de persistance K8S-3, puis HPA et NodePort.
+
+## Le 14 dec
+
+- **Objectif de la séance** : Validation complète de la checklist du **jalon 3 (« Kubernetes opérationnel »)** sur le cluster à 3 nœuds (`equipe2` : 1 CP + 2 workers) et archivage des preuves d'exécution dans `j3.md`.
+- **Socle cluster et briques d'infrastructure validés** :
+  - Déploiement automatisé via l'installation scriptée (`kubeadm`), avec réseau pod (**CNI**) et résolution DNS interne (**CoreDNS**) opérationnels.
+  - Routage HTTP externe validé via l'**Ingress controller**, remontée des métriques fonctionnelle avec **`metrics-server`**, et persistance des volumes assurée par la **`StorageClass`** par défaut (`local-path`).
+- **Application témoin et mise à l'échelle (`HPA`)** :
+  - Déploiement complet de l'application témoin regroupant l'ensemble des objets attendus : `Deployment`, `Service`, `Ingress`, `ConfigMap`, `Secret` et `PVC`.
+  - Configuration et contrôle des `requests` et `limits` de ressources sur l'application témoin.
+  - Mise en place et test du **`HorizontalPodAutoscaler` (`HPA`)** : vérification du déclenchement de la montée en charge puis de la stabilisation (`hpa1`, `hpa2`).
+- **Résilience et gestion d'incidents (3 pannes)** : Trois pannes ont été provoquées, diagnostiquées et résolues :
+  - **Panne n°1** : Image de conteneur introuvable (`ErrImagePull` / `ImagePullBackOff` sur le pod `bad-image` avec `nginx:version-inexistante`).
+  - **Panne n°2** : Ressources CPU insuffisantes à l'ordonnancement (`FailedScheduling` / `Insufficient cpu` sur le pod `gros` demandant 8 vCPU, résolu par suppression du pod).
+  - **Panne n°3** : Arrêt du service `kubelet` sur `worker2` (`10.10.0.11`, nœud passé `NotReady`, résolu par redémarrage de `kubelet`).
+- **Registre local et documentation d'architecture** :
+  - Mise en service et validation du **registre d'images local** (`repositoryA`).
+  - Finalisation du **schéma d'architecture du cluster à 3 nœuds** (`schema_cluster_kubernetes_equipe2_3_noeuds`).
+- **Prochaine étape** :
+  - Engager le déploiement des services applicatifs sur les namespaces dédiés (`mlops`, `models`, `monitoring`).
