@@ -23,8 +23,3 @@
 - Correction : les workers ont fini par rejoindre le cluster, aucun rejeu nécessaire.
 - Prévention : `--discovery-timeout 15m`, et demander 4 vCPU pour le control plane.
 - Capture : `kubectl get nodes` et `uptime`.
-
-## Panne n°4 (bonus) – curl vers le NodePort expire
-- Symptôme : `curl: (28) Failed to connect` sur 10.10.0.123:30080.
-- Cause : l'adresse du control plane avait changé (10.10.0.93).
-- Correction : utiliser l'INTERNAL-IP de `kubectl get nodes -o wide`.
