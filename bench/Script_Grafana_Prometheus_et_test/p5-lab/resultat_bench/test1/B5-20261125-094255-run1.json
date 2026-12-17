@@ -1,0 +1,150 @@
+{
+    "root_group": {
+        "checks": {
+            "statut 200": {
+                "path": "::statut 200",
+                "id": "72a2d3cf05252833c816076b42592b95",
+                "passes": 282431,
+                "fails": 0,
+                "name": "statut 200"
+            },
+            "prédiction présente": {
+                "name": "prédiction présente",
+                "path": "::prédiction présente",
+                "id": "98cd1d851ec438df9e2e9f322ce26698",
+                "passes": 282431,
+                "fails": 0
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    },
+    "metrics": {
+        "http_req_connecting": {
+            "min": 0,
+            "med": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 1.13791
+        },
+        "http_req_blocked": {
+            "med": 0.004203,
+            "p(95)": 0.007713,
+            "p(99)": 0.023962800000000044,
+            "max": 4.840364,
+            "min": 0.001664
+        },
+        "data_sent": {
+            "count": 61287527,
+            "rate": 145922.36079801235
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 282431,
+            "value": 0
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "http_req_receiving": {
+            "p(99)": 2.613126900000002,
+            "max": 109.019187,
+            "min": 0.010629,
+            "med": 0.054358,
+            "p(95)": 0.307782
+        },
+        "iterations": {
+            "rate": 672.4532755668772,
+            "count": 282431
+        },
+        "http_req_duration": {
+            "min": 4.207125,
+            "med": 45.449119,
+            "p(95)": 183.513995,
+            "p(99)": 304.6912617000001,
+            "max": 799.017899
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 4.207125,
+            "med": 45.449119,
+            "p(95)": 183.513995,
+            "p(99)": 304.6912617000001,
+            "max": 799.017899
+        },
+        "checks": {
+            "passes": 564862,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_duration{scenario:b5}": {
+            "min": 4.207125,
+            "med": 45.449119,
+            "p(95)": 183.513995,
+            "p(99)": 304.6912617000001,
+            "max": 799.017899,
+            "thresholds": {
+                "max>=0": false
+            }
+        },
+        "vus_max": {
+            "max": 50,
+            "value": 50,
+            "min": 50
+        },
+        "http_req_failed{scenario:b5}": {
+            "passes": 0,
+            "fails": 282431,
+            "thresholds": {
+                "rate>=0": false
+            },
+            "value": 0
+        },
+        "http_req_waiting": {
+            "p(99)": 304.2591741000003,
+            "max": 798.817683,
+            "min": 4.160849,
+            "med": 45.27236,
+            "p(95)": 183.145973
+        },
+        "iteration_duration": {
+            "min": 4.271813,
+            "med": 45.590507,
+            "p(95)": 183.6306935,
+            "p(99)": 304.8241894,
+            "max": 799.104515
+        },
+        "http_reqs{scenario:b5}": {
+            "rate": 672.4532755668772,
+            "count": 282431,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "http_reqs": {
+            "count": 282431,
+            "rate": 672.4532755668772
+        },
+        "vus": {
+            "min": 0,
+            "max": 50,
+            "value": 1
+        },
+        "data_received": {
+            "rate": 107592.52409070035,
+            "count": 45188960
+        },
+        "http_req_sending": {
+            "med": 0.015064,
+            "p(95)": 0.0679395,
+            "p(99)": 0.12830700000000012,
+            "max": 8.624103,
+            "min": 0.004186
+        }
+    }
+}
