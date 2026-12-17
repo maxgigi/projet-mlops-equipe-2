@@ -1,0 +1,113 @@
+# =============================================================================
+# alert-rules.yaml : règles d'alerte du lab P5 (À MODIFIER selon tes besoins)
+#
+# Ce fichier est écrit dans un format simplifié. Au lancement de
+#   ./install.sh --only monitoring
+# le script build_alerting.py le traduit au format de Grafana, qui crée les règles
+# automatiquement : elles survivent donc à un redémarrage ou à une reconstruction.
+#
+# Pour AJOUTER une règle : copie un bloc de la liste « rules » et change ses champs.
+# Pour DÉSACTIVER une règle : mets enabled: false puis relance install.sh ;
+# Grafana supprimera cette règle provisionnée. Tu pourras ensuite retirer le bloc.
+#
+# Champs d'une règle :
+#   title      Nom de la règle (obligatoire, unique).
+#   expr       Requête PromQL qui renvoie UN nombre (par pod, ou global) (obligatoire).
+#   operator   gt (alerte si la valeur est SUPÉRIEURE au seuil) ou lt (INFÉRIEURE).
+#   threshold  Seuil. Une part s'écrit entre 0 et 1 : 0.5 = 50 %.
+#   for        Durée pendant laquelle la condition doit durer avant l'alerte (ex. 2m).
+#   severity   info, warning ou critical (étiquette ajoutée à l'alerte).
+#   summary    Phrase décrivant le problème, reprise dans le courriel.
+#   no_data    Que faire sans donnée : OK (rien, par défaut), NoData ou Alerting.
+#              « OK » évite de fausses alertes au repos (pas de requêtes = pas de mesure).
+#   enabled    true (défaut) ou false.
+#
+# Dans expr et summary, ces deux repères sont remplacés automatiquement :
+#   __NAMESPACE__  le namespace de l'appli      __APP__  le nom de l'appli
+#
+# INTERDIT dans ce fichier : les doubles accolades « {{ ... }} » (Helm les
+# interpréterait). Les accolades simples des requêtes PromQL sont, elles, normales.
+# =============================================================================
+
+# Fréquence d'évaluation de toutes les règles de ce fichier
+interval: 1m
+
+rules:
+  # ---- Ressources ------------------------------------------------------------
+  - title: "CPU élevé (plus de 50 % de la limite)"
+    expr: >-
+      sum(rate(container_cpu_usage_seconds_total{namespace="__NAMESPACE__",container!=""}[2m])) by (pod)
+      / sum(kube_pod_container_resource_limits{namespace="__NAMESPACE__",resource="cpu",container!=""}) by (pod)
+    operator: gt
+    threshold: 0.5
+    for: 2m
+    severity: warning
+    summary: "Un pod de __NAMESPACE__ consomme plus de 50 % de sa limite CPU."
+
+  - title: "Mémoire proche de la limite (plus de 85 %)"
+    expr: >-
+      sum(container_memory_working_set_bytes{namespace="__NAMESPACE__",container!=""}) by (pod)
+      / sum(kube_pod_container_resource_limits{namespace="__NAMESPACE__",resource="memory",container!=""}) by (pod)
+    operator: gt
+    threshold: 0.85
+    for: 5m
+    severity: warning
+    summary: "Un pod de __NAMESPACE__ approche de sa limite mémoire (risque de redémarrage OOMKilled)."
+
+  - title: "CPU bridé par la limite (throttling > 25 %)"
+    expr: >-
+      sum(rate(container_cpu_cfs_throttled_periods_total{namespace="__NAMESPACE__",container!=""}[2m])) by (pod)
+      / sum(rate(container_cpu_cfs_periods_total{namespace="__NAMESPACE__",container!=""}[2m])) by (pod)
+    operator: gt
+    threshold: 0.25
+    for: 5m
+    severity: warning
+    summary: "La limite CPU freine un pod de __NAMESPACE__ : la latence augmente (scénario B3)."
+
+  # ---- Disponibilité et autoscaling -----------------------------------------
+  - title: "Plus aucun réplica disponible"
+    expr: 'sum(kube_deployment_status_replicas_available{namespace="__NAMESPACE__",deployment="__APP__"})'
+    operator: lt
+    threshold: 1
+    for: 1m
+    severity: critical
+    summary: "L'API __APP__ n'a plus aucun pod prêt : elle ne répond plus."
+
+  - title: "Autoscaler au maximum"
+    expr: >-
+      sum(kube_horizontalpodautoscaler_status_current_replicas{namespace="__NAMESPACE__"})
+      / sum(kube_horizontalpodautoscaler_spec_max_replicas{namespace="__NAMESPACE__"})
+    operator: gt
+    threshold: 0.99
+    for: 3m
+    severity: info
+    summary: "Le HPA a atteint son nombre maximal de réplicas : la plateforme ne peut plus absorber plus de charge."
+
+  - title: "Pod redémarré"
+    expr: 'sum(increase(kube_pod_container_status_restarts_total{namespace="__NAMESPACE__"}[10m])) by (pod)'
+    operator: gt
+    threshold: 0
+    for: 0s
+    severity: warning
+    summary: "Un pod de __NAMESPACE__ a redémarré dans les 10 dernières minutes."
+
+  # ---- Performance de l'API (métriques exposées par l'appli) -----------------
+  - title: "Latence p95 élevée (plus de 500 ms)"
+    expr: >-
+      histogram_quantile(0.95,
+      sum by (le) (rate(http_request_duration_highr_seconds_bucket{namespace="__NAMESPACE__"}[2m])))
+    operator: gt
+    threshold: 0.5
+    for: 3m
+    severity: warning
+    summary: "95 % des requêtes de __APP__ dépassent 500 ms côté serveur."
+
+  - title: "Erreurs 5xx présentes"
+    expr: >-
+      sum(rate(http_requests_total{namespace="__NAMESPACE__",status="5xx"}[2m]))
+      / sum(rate(http_requests_total{namespace="__NAMESPACE__"}[2m]))
+    operator: gt
+    threshold: 0.05
+    for: 2m
+    severity: critical
+    summary: "Plus de 5 % des requêtes de __APP__ échouent côté serveur."

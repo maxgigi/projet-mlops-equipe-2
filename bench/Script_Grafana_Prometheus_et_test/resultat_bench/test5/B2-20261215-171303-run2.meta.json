@@ -1,0 +1,12 @@
+{
+  "scenario": "B2",
+  "stamp": "20261215-171303",
+  "run": 2,
+  "start_epoch": 1797351844,
+  "end_epoch": 1797352445,
+  "label": "testavcsup",
+  "url": "http://192.168.122.50:30080/v1/models/ouahlespod:predict",
+  "prom_url": "http://192.168.122.50:9090",
+  "namespace": "test",
+  "app": "ouahlespod"
+}
